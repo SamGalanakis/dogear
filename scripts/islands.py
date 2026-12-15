@@ -681,42 +681,28 @@ def moby():
     for x, w, h in ((24, 20, 8), (338, 30, 12), (356, 14, 6)):
         rock(A, x, 160, w, h)
     r = A.r
-    # a sperm whale breaching at a slant: blunt box head up and to the right
-    back = bez((178, 152), (184, 112), (206, 70), (244, 36), 16)
-    head = bez((244, 36), (262, 20), (290, 12), (306, 16), 10) + bez((306, 16), (316, 19), (318, 30), (314, 44), 8)[1:] \
-        + bez((314, 44), (311, 54), (306, 60), (298, 62), 6)[1:]
-    jaw = bez((298, 62), (288, 66), (276, 70), (266, 76), 8)
-    belly = bez((266, 76), (252, 92), (244, 120), (248, 152), 14)
-    body = back + head[1:] + jaw[1:] + belly[1:]
-    b = A.obj(body, 1.6)
-
-    def wt(x, y):  # dark along the back, pale on the belly and brow
-        u = ((x - 178) * .75 - (152 - y) * .4)
-        return 1.05 - u / 60 - .25 * math.exp(-((x - 290) ** 2 + (y - 26) ** 2) / 300)
-
-    b.append(A.hatch(body, -52, 1.8, 1.0, tone=wt, thr=0.0))
-    b.append(A.hatch(body, 32, 2.3, .8, tone=wt, thr=.5))
-    # wrinkled hide on the head, eye, mouth line, scars
-    wr = []
-    for k in range(6):
-        y = 22 + k * 5.5
-        wr.append([(260 + k * 2, y + 6), (280 + k, y), (300 + k * .5, y - 1)])
-    b.append(A.strokes(wr, .7))
-    b.append(A.ribbon(bez((312, 50), (298, 58), (282, 64), (262, 72), 10), 1.6, taper=.2))
-    teeth = [[(300 - k * 5, 60 + k * 1.6), (299 - k * 5, 63 + k * 1.6)] for k in range(5)]
-    b.append(A.strokes(teeth, .8))
-    b.append(A.fill(arc(262, 60, 1.8, 1.5, 0, 360, 8)))
-    b.append(A.ribbon(arc(262, 60, 3.6, 3, 170, 390, 10), .9, taper=.3))
-    for _ in range(14):
-        sx, sy = r.uniform(196, 250), r.uniform(70, 140)
-        if inside((sx, sy), body):
-            b.append(A.ribbon([(sx, sy), (sx + 3, sy - 2), (sx + 7, sy - 1.5)], .9, taper=.3))
-    b.append(A.ribbon(back + head[1:], 2.6, taper=.04))
-    b.append(A.ribbon(jaw + belly[1:], 1.6, taper=.04))
-    fl = [(244, 104), (268, 112), (274, 122), (262, 119), (243, 116)]
-    b = A.obj(fl, 1.2)
-    b.append(A.hatch(fl, -20, 1.5, .8))
-    b.append(A.outline(fl, 1.2))
+    # The last thing the ship sees of the white whale is its flukes.
+    left = bez((208,153),(216,83),(146,116),(122,25),22)
+    crest = bez((122,25),(153,48),(179,16),(225,69),22)
+    right = bez((225,69),(251,4),(306,35),(347,11),22)
+    back = bez((347,11),(316,94),(251,66),(246,153),22)
+    tail=left+crest[1:]+right[1:]+back[1:]
+    b=A.obj(tail,1.3)
+    b.append(A.hatch(tail,55,1.6,1.05,tone=lambda x,y:.6+.4*math.cos(x*.06)))
+    b.append(A.hatch(tail,-25,2.4,.95,tone=lambda x,y:(y-30)/70))
+    b.append(A.ribbon(tail,2.4,taper=.2))
+    for j in range(7):
+        b.append(A.ribbon(bez((135+j*5,45+j*.5),(169+j*7,90),(210+j,64),(222+j*.7,139),14),1.3,taper=.2))
+        b.append(A.ribbon(bez((329-j*6,28+j*1.1),(284-j*5,76),(237-j,49),(234-j*.8,139),14),1.25,taper=.15))
+    streams=A.obj()
+    for x,y in [(152,84),(170,95),(263,96),(285,80),(305,68),(322,54)]:
+        for i in range(3):
+            xx=x+r.uniform(-4,4)
+            streams.append(A.ribbon([(xx,y),(xx+1,y+12),(xx,y+r.uniform(21,46))],1.2,taper=.2))
+    for _ in range(50):
+        x=r.uniform(266,325)
+        y=r.uniform(100,146)
+        streams.append(A.fill(arc(x,y,.8,1.55,0,360,6)))
     # spray: fanned droplet streaks and a crest of foam
     sp = A.obj()
     sl = []
@@ -757,7 +743,7 @@ def moby():
     s = A.obj(jib, .8)
     s.append(A.hatch(jib, 90, 2.2, .6, tone=lambda x, y: .5))
     s.append(A.outline(jib, 1.0))
-    return A.svg("Engraved island: a great sperm whale breaching beside a tall ship under full sail")
+    return A.svg("Engraved island: a great whale diving beside a tall ship under full sail")
 
 
 if __name__ == "__main__":

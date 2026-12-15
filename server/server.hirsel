@@ -1,0 +1,168 @@
+// The Runner front reserves /hirsel for the wire protocol. All remaining
+// GET/HEAD requests resolve against a separate, read-only web directory.
+fn media(path: String) -> Option[String] {
+    if path == "index.html" {
+        return Some("text/html; charset=utf-8")
+    }
+    if path == "exlibris.svg"
+        || path == "mark.svg"
+        || (std.string.starts_with(path, "islands/") && std.string.ends_with(path, ".svg")) {
+        return Some("image/svg+xml")
+    }
+    if std.string.starts_with(path, "books/") && std.string.ends_with(path, ".json") {
+        return Some("application/json")
+    }
+    if std.string.starts_with(path, "assets/") {
+        if std.string.ends_with(path, ".js") {
+            return Some("text/javascript; charset=utf-8")
+        }
+        if std.string.ends_with(path, ".css") {
+            return Some("text/css; charset=utf-8")
+        }
+        if std.string.ends_with(path, ".woff2") {
+            return Some("font/woff2")
+        }
+    }
+    None
+}
+
+fn serve_asset(
+    req: std.http.Request,
+    root: Dir,
+    _base: String,
+    _report: Stderr,
+) -> Result[std.http.Response, std.http.HandlerError] waits {
+    let parts = std.http.segments(req)
+    let mut name = match list.len(parts) {
+        0 => string.from("index.html"),
+        1 => string.from(parts[0]),
+        2 => {
+            let mut relative = string.from(parts[0])
+            string.push(mut relative, "/")
+            string.push(mut relative, parts[1])
+            take relative
+        },
+        _ => return std.http.response(404, b"", false),
+    }
+    let Some(take mime) = media(name) else {
+        return std.http.response(404, b"", false)
+    }
+    let mut weights = std.http1.encoding_weights()
+    if let Some(encodings) = std.http.field(req, b"Accept-Encoding") {
+        std.http1.accept_encoding(mut weights, encodings)
+    }
+    let gzip = std.http1.wants_gzip(weights) && mime != "font/woff2"
+    if gzip {
+        string.push(mut name, ".gz")
+    }
+    let Ok(Stat(kind: File, size, modified_ns, ..)) = std.dir.stat(root, name) else {
+        return std.http.response(404, b"", false)
+    }
+    let hashed = std.string.starts_with(name, "assets/")
+    let span = std.http_writer.FileSpan(
+        root,
+        path: take name,
+        size,
+        modified_ns,
+        offset: 0u64,
+        length: size,
+    )
+    let mut reply = std.http.response_file(200, take span)?
+    std.http.header(mut reply, b"Content-Type", clone(string.as_bytes(mime)))?
+    std.http.header(mut reply, b"X-Content-Type-Options", b"nosniff")?
+    std.http.header(mut reply, b"Vary", b"Accept-Encoding")?
+    if gzip {
+        std.http.header(mut reply, b"Content-Encoding", b"gzip")?
+    }
+    if hashed {
+        std.http.header(mut reply, b"Cache-Control", b"public, max-age=31536000, immutable")?
+    } else {
+        std.http.header(mut reply, b"Cache-Control", b"no-cache")?
+    }
+    Ok(take reply)
+}
+
+pub fn main(
+    directory: Dir,
+    web: Dir,
+    net: Net,
+    clock: Clock,
+    random: Random,
+    tasks: Tasks,
+    args: Args,
+    process: Process,
+    errors: Stderr,
+    trace_sink: Telemetry,
+) -> Result[(), Exit] waits {
+    runner.launch_server(
+        args,
+        clock,
+        code.describe(register),
+        code.describe(schema),
+        scoped fn() -> Result[(), Exit] waits {
+            runner.serve_main(
+                process,
+                errors,
+                tasks,
+                scoped fn(take stop: Receiver[()]) -> Result[runner.Ended, runner.MainError] waits {
+                    let origin = websocket_origin(args, errors) ?=> Usage
+                    let mut session = runner.wire_defaults(65536u64, take origin)
+                    session.n_relay = 16777216u64
+                    let setup: runner.PlaceSetup[
+                        (),
+                        Tables,
+                        (),
+                    ] = runner.PlaceSetup(
+                        backing: runner.disk_backing(directory),
+                        sizes: store.default_settings(),
+                        selection: runner.launch_selection(args) ?=> Usage,
+                        place: code.describe(register),
+                        n_place: PLACE_BYTES,
+                        schema: code.describe(schema),
+                        session: take session,
+                        max_sessions: 128u64,
+                        proxies: list.new(),
+                        publisher_bytes: Some(8388608u64),
+                        listen: Network(Addr(ip: V4(0, 0, 0, 0), port: 8080u16)),
+                        net: net,
+                        tasks: tasks,
+                        clock: clock,
+                        random: random,
+                        telemetry: trace_sink,
+                        stop: runner.Stop(lag_ms: 0u64, grace_ms: 5000u64),
+                        trigger_entries: runner.triggers.empty_entries(),
+                        idle: None,
+                        http: Some(runner.fallback_http(web, "", Some(serve_asset), errors)),
+                        members: None,
+                    )
+                    let config: runner.PlaceConfig[
+                        (),
+                        Tables,
+                        (),
+                        (),
+                    ] = runner.place_config(
+                        take setup,
+                        Some(runner.wire_plain(
+                            code.describe(bind),
+                            65536u64,
+                            runner.DEFAULT_STEPS,
+                        )),
+                        None,
+                        None,
+                    )
+                        ?=> Start
+                    Ok(
+                        runner.operate_report(
+                            take config,
+                            take stop,
+                            result.unwrap(runner.status_root()),
+                            None,
+                            errors,
+                        )
+                            ?=> Start,
+                    )
+                },
+            )
+        },
+    )
+}

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Build the one native server and prepare a minimal Fly image context.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+H=${HIRSEL:-hirsel}
+export HIRSEL_CACHE_DIR="${HIRSEL_CACHE_DIR:-$PWD/.local/cache}"
+mkdir -p .local/image server/{data,web}
+"$H" build server --locked -o .local/image/dogear
+rm -rf .local/sdk
+"$H" sdk ts server --locked --browser-only -o .local/sdk/main
+npm run build
+rm -rf .local/image/dist
+cp -R dist .local/image/
+find .local/image/dist -type f ! -name '*.woff2' -exec gzip -nk9 {} +
+printf '*hirsel-debug\n' >.local/image/.dockerignore
+cp deploy/Dockerfile fly.toml .local/image/

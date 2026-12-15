@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Build the pinned compiler, native runtime and Runner packages.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+pin=$(cat .hirsel-version)
+repo="$PWD/.local/hirsel"
+mkdir -p .local
+if [[ ! -d "$repo/.git" ]]; then
+    git init -q "$repo"
+    git -C "$repo" remote add origin https://github.com/hirsel-lang/hirsel.git
+fi
+git -C "$repo" fetch --quiet --depth=1 origin "$pin"
+git -C "$repo" checkout --quiet --detach "$pin"
+(
+    cd "$repo"
+    if [[ -x "${HIRSEL_BUCK2_REMOTE_CONFIG:-$HOME/.config/hirsel/buck2-remote-config}" ]]; then
+        python3 tools/buck2/prepare.py >&2
+    else
+        python3 tools/buck2/prepare.py --local >&2
+    fi
+    .buck2/bin/buck2 build -c "hirsel.commit=$pin" //:hirsel-toolchain --show-full-simple-output
+) >.local/kit
+test -x "$(cat .local/kit)/hirsel"
+printf 'export HIRSEL=%q\n' "$(cat .local/kit)/hirsel"

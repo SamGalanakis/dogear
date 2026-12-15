@@ -1,0 +1,328 @@
+const PLACE_BYTES: u64 = 33554432u64
+
+const ISSUER: u8 = 2u8
+
+const KEY_CHARS: u64 = 43u64
+
+const SUBJECT_BYTES: u64 = 12u64
+
+const NAME_MAX: u64 = 64u64
+
+type Fold: codec + send {
+    mark: u8,
+    name: String,
+    color: u32,
+    book: String,
+    offset: u32,
+}
+
+type FoldError: codec + send = Invalid | Store
+
+type Position: codec + send {
+    name: String,
+    color: u32,
+    book: String,
+    offset: u32,
+    following: String,
+}
+
+type Tables: shareable + send {
+    open_rooms: store.Table[String, u8],
+    closed_rooms: store.Table[String, u8],
+    folds: store.Table[String, Fold],
+}
+
+fn schema(mut declaration: store.Declare) -> Result[Tables, store.Error] {
+    let table: store.TableDecl[String, Fold] = store.declare_table(mut declaration, "folds")?
+    let folds = store.finish(mut declaration, take table)?
+    let open: store.TableDecl[String, u8] = store.declare_table(mut declaration, "open_rooms")?
+    let open_rooms = store.finish(mut declaration, take open)?
+    let closed: store.TableDecl[String, u8] = store.declare_table(mut declaration, "closed_rooms")?
+    let closed_rooms = store.finish(mut declaration, take closed)?
+    Ok(Tables(folds, open_rooms, closed_rooms))
+}
+
+fn visitor(caller: runner.Caller) -> Option[String] {
+    if caller.issuer != ISSUER {
+        return None
+    }
+    match string.from_utf8(clone(caller.subject)) {
+        Ok(take s) => Some(take s),
+        Error(_) => None,
+    }
+}
+
+// The room argument names a native Hirsel Room. For a closed room it is
+// an opaque password-derived capability. No room name or password is listed.
+const COMMONS: String = "the reading room"
+
+type Door: codec + send {
+    room: String,
+    create: bool,
+}
+
+type Change: codec + send {
+    room: String,
+    fold: Option[Fold],
+}
+
+type DoorError: codec + send = Refused | Occupied | Unavailable
+
+fn room_digest(room: String) -> String {
+    let digest = std.sha256.hash(string.as_bytes(room))
+    "\(digest:x)"
+}
+
+fn valid_room(room: String) -> bool {
+    let n = string.byte_len(room)
+    if n == 0u64 || n > 65u64 {
+        return false
+    }
+    if std.string.starts_with(room, "!") {
+        return n == 65u64
+    }
+    if n > 30u64 {
+        return false
+    }
+    for c in string.as_bytes(room) {
+        if !(c >= b'a' && c <= b'z') && !(c >= b'0' && c <= b'9') && c != b' ' && c != b'-' {
+            return false
+        }
+    }
+    true
+}
+
+fn admitted(tx: store.Tx, tables: Tables, room: String) -> bool {
+    if !valid_room(room) {
+        return false
+    }
+    if room == COMMONS {
+        return true
+    }
+    let found = if std.string.starts_with(room, "!") {
+        store.fetch(tx, tables.closed_rooms, room_digest(room))
+    } else {
+        store.fetch(tx, tables.open_rooms, room)
+    }
+    if let Ok(Some(_)) = found {
+        return true
+    }
+    false
+}
+
+fn enter_room(
+    mut tx: store.Tx,
+    tables: Tables,
+    caller: runner.Caller,
+    take door: Door,
+) -> Result[(), DoorError] {
+    if visitor(caller) == None || !valid_room(door.room) {
+        return Error(Refused)
+    }
+    if admitted(tx, tables, door.room) {
+        if door.create {
+            return Error(Occupied)
+        }
+        return Ok(())
+    }
+    if !door.create {
+        return Error(Refused)
+    }
+    if std.string.starts_with(door.room, "!") {
+        store.put(mut tx, tables.closed_rooms, room_digest(door.room), 1u8) ?=> |_| Unavailable
+    } else {
+        store.put(mut tx, tables.open_rooms, door.room, 1u8) ?=> |_| Unavailable
+    }
+    Ok(())
+}
+
+fn room_table(tables: Tables) -> store.Table[String, u8] {
+    clone(tables.open_rooms)
+}
+
+fn directory(
+    _tx: store.Tx,
+    tables: Tables,
+    take _input: (),
+) -> Result[runner.Answer[()], Capacity] {
+    runner.table_answer("rooms", tables.open_rooms, Unbounded, Unbounded)
+}
+
+fn valid_fold(fold: Fold) -> bool {
+    if fold.mark > 2u8 || fold.color >= 6u32 {
+        return false
+    }
+    let name = string.byte_len(fold.name)
+    let book = view fold.book
+    let known = book == "meditations"
+        || book == "pride"
+        || book == "frankenstein"
+        || book == "jekyll"
+        || book == "moby"
+        || book == "alice"
+    name > 0u64 && name <= NAME_MAX && known && fold.offset <= 1500000u32
+}
+
+fn set_fold(
+    mut tx: store.Tx,
+    tables: Tables,
+    caller: runner.Caller,
+    take change: Change,
+) -> Result[(), FoldError] {
+    let Some(owner) = visitor(caller) else {
+        return Error(Invalid)
+    }
+    if !admitted(tx, tables, change.room) {
+        return Error(Invalid)
+    }
+    let prefix = room_digest(change.room)
+    let key = "\(prefix):\(owner)"
+    let Change(room: _, fold: take fold) = take change
+    match take fold {
+        Some(take f) => {
+            if !valid_fold(f) {
+                return Error(Invalid)
+            }
+            store.put(mut tx, tables.folds, key, take f) ?=> |_| Store
+        }
+        None => {
+            let _ = store.delete(mut tx, tables.folds, key) ?=> |_| Store
+        }
+    }
+    Ok(())
+}
+
+fn fold_table(tables: Tables) -> store.Table[String, Fold] {
+    clone(tables.folds)
+}
+
+fn folds(tx: store.Tx, tables: Tables, take room: String) -> Result[runner.Answer[()], Capacity] {
+    if !admitted(tx, tables, room) {
+        return Ok(runner.Answer(value: (), covers: runner.covers()))
+    }
+    let prefix = room_digest(room)
+    runner.table_answer("folds", tables.folds, Included("\(prefix):"), Excluded("\(prefix);"))
+}
+
+fn whoami(
+    _tx: store.Tx,
+    _tables: Tables,
+    caller: runner.Caller,
+    take _input: (),
+) -> Result[String, FoldError] {
+    let Some(owner) = visitor(caller) else {
+        return Error(Invalid)
+    }
+    Ok(take owner)
+}
+
+fn readers(
+    tx: store.Tx,
+    tables: Tables,
+    caller: runner.Caller,
+    take room: String,
+) -> Result[runner.Answer[runner.Grant], Capacity] {
+    let grant: runner.Grant = if visitor(caller) == None || !admitted(tx, tables, room) {
+        Denied
+    } else {
+        Join
+    }
+    Ok(runner.Answer(value: grant, covers: runner.covers()))
+}
+
+fn register(mut entries: runner.Registry[(), Tables]) -> Result[(), runner.RegisterError] {
+    runner.transact_recovered(
+        mut entries,
+        code.describe(enter_room),
+        65536u64,
+        runner.DEFAULT_STEPS,
+    )?
+    let rooms = runner.table_slot("rooms", code.describe(room_table))?
+    runner.query(
+        mut entries,
+        code.describe(directory),
+        take rooms,
+        1048576u64,
+        runner.DEFAULT_STEPS,
+    )?
+    runner.transact_recovered(mut entries, code.describe(set_fold), 65536u64, runner.DEFAULT_STEPS)?
+    runner.covered_read(mut entries, code.describe(whoami), 16384u64, runner.DEFAULT_STEPS)?
+    let slots = runner.table_slot("folds", code.describe(fold_table))?
+    runner.query(mut entries, code.describe(folds), take slots, 1048576u64, runner.DEFAULT_STEPS)?
+    let position: std.codec.Codec[Position] = std.codec.of()
+    let nudge: std.codec.Codec[u8] = std.codec.of()
+    runner.room(
+        mut entries,
+        code.describe(readers),
+        runner.slots(),
+        position,
+        nudge,
+        runner.RoomBounds(peers: 64u32, spokes: 0u32, state: 320u32, message: 8u32),
+        65536u64,
+        128u64,
+        runner.DEFAULT_STEPS,
+    )
+}
+
+fn base64url(c: u8) -> bool {
+    (c >= b'A' && c <= b'Z')
+        || (c >= b'a' && c <= b'z')
+        || (c >= b'0' && c <= b'9')
+        || c == b'-'
+        || c == b'_'
+}
+
+fn bind(
+    credential: Bytes,
+) -> Result[runner.BindAnswer[runner.BoundCaller], runner.BindRefusal] waits {
+    if list.len(credential) != KEY_CHARS + 7u64
+        || list.slice(credential, 0u64, 7u64) != b"Bearer " {
+        return Error(Rejected)
+    }
+    let token = list.slice(credential, 7u64, list.len(credential))
+    for c in token {
+        if !base64url(c) {
+            return Error(Rejected)
+        }
+    }
+    let digest = std.sha256.hash(token)
+    let mut subject: Bytes = list.new()
+    std.hex.append_from(
+        mut subject,
+        SUBJECT_BYTES,
+        scoped fn(i: u64) -> u8 {
+            digest[i]
+        },
+    )
+    Ok(Named(runner.BoundCaller(
+        origin: None,
+        caller: store.Caller(issuer: ISSUER, subject: take subject),
+        expires_at_ms: None,
+    )))
+}
+
+pub fn replay() -> runner.ReplayEntry[(), Tables] {
+    runner.replay_entry(code.describe(register), code.describe(schema), PLACE_BYTES)
+}
+
+fn websocket_origin(a: Args, errors: Stderr) -> Result[std.http_origin.OriginPolicy, Exit] waits {
+    let invalid = Exit(status: 2u8)
+    let mut origins: List[String] = list.new()
+    let mut i = 0u64
+    while i < args.len(a) {
+        if option.unwrap(args.get(a, i)) == "--origin" {
+            i += 1
+            let Some(origin) = args.get(a, i) else {
+                let _ = stderr.write(errors, "dogear: --origin needs a value\n")
+                return Error(invalid)
+            }
+            list.push(mut origins, string.from(origin))
+        }
+        i += 1
+    }
+    if list.len(origins) == 0 {
+        let _ = stderr.write(errors, "dogear: pass --origin <browser origin> at least once\n")
+        return Error(invalid)
+    }
+    Ok(std.http_origin.origin_policy(take origins, false) ?=> |_error| invalid)
+}

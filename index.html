@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#f8f6ef" />
+    <meta
+      name="description"
+      content="Type your way through classic books in a live, shared reading room."
+    />
+    <title>Dogear — A shared reading room</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('dogear.theme') || 'paper'
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <header class="member">
+      <button class="brand" data-do="library" aria-label="Explore the library">
+        <i data-icon="Compass"></i> Dogear
+      </button>
+      <nav>
+        <button data-do="rooms" aria-label="Rooms">
+          <i data-icon="DoorOpen"></i><span id="room-name">Rooms</span>
+        </button>
+
+        <button class="member" data-do="room" aria-label="Readers">
+          <b class="light"></b><span>Readers</span><strong id="count"></strong>
+        </button>
+        <button data-do="theme" class="icon" aria-label="Switch theme"></button>
+        <button data-do="profile" class="member" id="profile" aria-label="Your seat"></button>
+      </nav>
+    </header>
+    <main id="desk" class="member">
+      <section class="bookhead">
+        <button class="frontispiece" data-do="library" aria-label="Back to the islands">
+          <img alt="" width="140" height="72" id="engraving" />
+        </button>
+        <div>
+          <button id="chapter" data-do="chapters"></button>
+          <h1 id="title"></h1>
+          <p id="author"></p>
+        </div>
+        <aside>
+          <button
+            class="icon"
+            data-do="share"
+            aria-label="Copy link to passage"
+            title="Copy link to passage"
+          >
+            <i data-icon="Link"></i>
+          </button>
+          <button class="icon" data-do="fold" aria-label="Leave a dogear" title="Leave a dogear">
+            <i data-icon="Bookmark"></i>
+          </button>
+        </aside>
+      </section>
+      <div id="progress"><div></div></div>
+      <section id="surface" aria-label="Current passage">
+        <canvas id="page" content="drawable"><div id="lines" drawable></div></canvas>
+        <canvas id="cursors" aria-hidden="true"></canvas>
+        <textarea
+          id="typing"
+          aria-label="Type the passage"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          autocorrect="off"
+          rows="1"
+        ></textarea>
+      </section>
+      <div id="below"><span id="hint"></span><button id="position" data-do="chapters"></button></div>
+      <div id="watch" hidden>
+        <span></span><button data-do="join">Type here</button
+        ><button data-do="return">Return to my place</button>
+      </div>
+    </main>
+    <footer class="member">
+      <button data-do="room" id="peers"></button>
+      <button data-do="help"><i data-icon="Keyboard"></i> <span>Typing guide</span></button>
+    </footer>
+    <dialog aria-labelledby="modal-title">
+      <section>
+        <div class="modal-head">
+          <h2 id="modal-title"></h2>
+          <button class="icon" data-do="close" aria-label="Close"><i data-icon="X"></i></button>
+        </div>
+        <div id="panel"></div>
+      </section>
+    </dialog>
+    <dialog id="atlas" aria-label="Explore the library">
+      <div class="topline">
+        <button data-do="rooms" aria-label="Rooms">
+          <i data-icon="DoorOpen"></i><span id="map-room">The Reading Room</span
+          ><i data-icon="ChevronDown"></i>
+        </button>
+        <button class="guest" data-do="room">
+          <b class="light"></b><span id="door">Reading room</span>
+        </button>
+        <button class="member icon" aria-label="Close map" data-do="back"><i data-icon="X"></i></button>
+      </div>
+      <div class="scroll" tabindex="-1">
+        <div class="islands">
+          <main id="welcome" class="guest">
+            <img id="print" src="/exlibris.svg" alt="" width="480" height="200" />
+            <h1>Dogear</h1>
+            <p>A library to type through together.</p>
+            <form id="admission">
+              <label class="field"
+                ><input
+                  id="name"
+                  required
+                  maxlength="20"
+                  placeholder="Sign your name"
+                  aria-label="Your name"
+                  autocomplete="off"
+                  spellcheck="false"
+                  pattern=".*\S.*" />
+                <button
+                  type="button"
+                  class="icon"
+                  data-do="dice"
+                  aria-label="Suggest a name"
+                  title="Suggest a name"
+                >
+                  <i data-icon="Dices"></i></button
+              ></label>
+              <button type="submit" aria-label="Enter room" title="Enter room">
+                <i data-icon="ArrowRight"></i>
+              </button>
+            </form>
+            <button id="invitation" data-do="library"></button>
+          </main>
+          <button class="member return" data-do="back">
+            <img src="/exlibris.svg" alt="" width="300" height="125" /><em>Back to my page</em>
+          </button>
+        </div>
+      </div>
+      <div class="mapfoot">
+        <button class="compass" title="Find a passage" aria-label="Take me somewhere">
+          <svg viewBox="-25 -25 50 50" fill="none" stroke="currentColor">
+            <circle r="16" />
+            <circle r="19" stroke-dasharray="1 3" />
+            <path d="M-23 0H23M0 -23V23M-13 -13L13 13M-13 13L13 -13" stroke-width=".6" />
+            <path d="M-8 17L-3 -2L8 -17L3 2Z" fill="var(--paper)" />
+            <path d="M-3 -2L8 -17L3 2Z" fill="var(--rust)" />
+          </svg>
+          Drift</button
+        ><span>Swipe to explore</span
+        ><button class="member" data-do="room">Readers <i data-icon="ArrowRight"></i></button>
+        <div class="guest">
+          <button class="icon" data-do="theme" aria-label="Switch theme"></button>
+          <button class="icon" data-do="help" aria-label="How it works">
+            <i data-icon="CircleHelp"></i>
+          </button>
+        </div>
+      </div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

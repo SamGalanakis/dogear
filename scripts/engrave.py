@@ -307,10 +307,13 @@ def unhidden(i, P, er=2):
 # ================================================================ scene geometry
 XS = np.arange(-4, W + 5, 2.0)
 
-far_y = curve([(300, 263), (360, 251), (420, 240), (470, 229), (515, 218), (556, 208), (596, 199),
-               (626, 192), (646, 189), (664, 192), (690, 199), (722, 207), (760, 214), (800, 222),
-               (846, 232), (900, 242), (964, 248)], XS, 1.0, N1(5, 0.06), 4)
+far_y = curve([(300, 263), (360, 250), (420, 238), (468, 226), (510, 214), (548, 205), (584, 196),
+               (612, 186), (632, 176), (648, 170), (660, 176), (672, 172), (690, 180), (716, 190),
+               (744, 196), (776, 191), (810, 180), (842, 170), (870, 163), (896, 168), (930, 176),
+               (964, 178)], XS, 2.0, N1(5, 0.12), 2.5)
 FAR_X0 = 318
+farl_y = curve([(-4, 152), (30, 143), (62, 136), (96, 146), (130, 157), (170, 167), (214, 181),
+                (260, 199), (310, 222), (360, 244), (410, 262), (430, 266)], XS, 2.0, N1(5, 0.12), 2.5)
 
 midl_y = curve([(-4, 190), (24, 178), (60, 170), (92, 176), (124, 186), (162, 194), (204, 190),
                 (240, 198), (280, 210), (330, 224), (380, 238), (430, 250), (480, 258), (530, 264)],
@@ -322,13 +325,17 @@ land_x = np.arange(-4, 418, 2.0)
 land_y = curve([(-4, 224), (30, 230), (70, 238), (108, 247), (136, 255), (150, 258), (345, 258),
                 (362, 257), (384, 258), (400, 261), (416, 266)], land_x, 0.7, N1(5, 0.09), 3)
 land_y[(land_x > 146) & (land_x < 348)] = 258.0          # the temple's levelled terrace
-LAND_WATER = np.array([(-4, 306), (100, 305), (200, 304), (300, 302), (380, 300), (412, 298)])
+_wl = N1(5, 0.08)
+_lwx = np.arange(-4, 418, 4.0)
+LAND_WATER = np.stack([_lwx, 305 - 0.016 * (_lwx + 4) + 1.6 * _wl(_lwx)], 1)
 LAND_END = [(416, 266), (421, 276), (423, 288), (416, 298)]
 
 head_x = np.arange(650, 966, 2.0)
 head_y = curve([(650, 268), (662, 256), (684, 248), (716, 243), (760, 239), (806, 237),
                 (852, 235), (904, 231), (964, 226)], head_x, 1.0, N1(5, 0.09), 3)
-HEAD_WATER = np.array([(654, 293), (690, 296), (760, 298), (860, 300), (964, 302)])
+_wr = N1(5, 0.08)
+_hwx = np.arange(654, 968, 4.0)
+HEAD_WATER = np.stack([_hwx, 294 + 0.025 * (_hwx - 654) + 1.6 * _wr(_hwx)], 1)
 HEAD_END = [(646, 282), (650, 268)]
 
 
@@ -348,6 +355,7 @@ def shore(x):
 ID_SKY = new_id()
 ID_SUN = new_id()
 ID_FAR = new_id()
+ID_FARL = new_id()
 ID_MIDL = new_id()
 ID_MIDR = new_id()
 ID_SEA = new_id()
@@ -366,6 +374,8 @@ region(ID_SKY, [(0, 0), (W, 0), (W, H), (0, H)])
 region(ID_SUN, ellipse=(SX, SY, SR + 4.5, SR + 4.5))
 m = XS >= FAR_X0
 region(ID_FAR, list(zip(XS[m], far_y[m])) + [(W + 4, HORIZON + 1), (FAR_X0, HORIZON + 1)])
+m = XS <= 430
+region(ID_FARL, list(zip(XS[m], farl_y[m])) + [(430, HORIZON + 1), (-4, HORIZON + 1)])
 m = XS <= 540
 region(ID_MIDL, list(zip(XS[m], midl_y[m])) + [(540, HORIZON + 1), (-4, HORIZON + 1)])
 m = XS >= 612
@@ -520,12 +530,12 @@ class Rock:
 
 
 ROCKS = [
-    Rock(-8, 330, 46, 40, 1.05, 0.10), Rock(98, 342, 42, 20, 1.15, 0.14),
-    Rock(34, 362, 74, 36, 0.95, 0.10, 406), Rock(150, 376, 60, 28, 0.85, 0.12, 406),
-    Rock(236, 390, 46, 20, 0.75, 0.12, 406),
-    Rock(966, 322, 44, 44, 2.0, 0.10), Rock(830, 338, 38, 18, 2.25, 0.15),
-    Rock(892, 360, 80, 36, 2.05, 0.10, 406), Rock(774, 380, 58, 26, 2.2, 0.12, 406),
-    Rock(700, 394, 36, 16, 2.4, 0.14, 406),
+    Rock(14, 330, 34, 26, 1.05, 0.12), Rock(104, 344, 40, 19, 1.15, 0.14),
+    Rock(66, 366, 58, 28, 0.95, 0.10), Rock(164, 376, 52, 24, 0.85, 0.12, 404),
+    Rock(240, 390, 40, 17, 0.75, 0.12, 404),
+    Rock(944, 326, 34, 30, 2.0, 0.10), Rock(828, 340, 36, 17, 2.25, 0.15),
+    Rock(880, 364, 64, 30, 2.05, 0.10), Rock(780, 380, 52, 23, 2.2, 0.12, 404),
+    Rock(706, 392, 32, 14, 2.4, 0.14, 404),
 ]
 ROCKS.sort(key=lambda r: r.c[1] + r.ry)
 for r in ROCKS:
@@ -622,7 +632,7 @@ def draw_sun():
 
 
 # ---------------------------------------------------------------- mountains
-def draw_range(ridge, oid, x0, x1, sp, base, wmax, light_gain, gully_amp, n):
+def draw_range(ridge, oid, x0, x1, sp, base, wmax, light_gain, gully_amp, n, sun_side=1):
     m = (XS >= x0) & (XS <= x1)
     xs, r0 = XS[m], ridge[m]
     slope = np.gradient(gsmooth(r0, 6), xs)
@@ -630,7 +640,7 @@ def draw_range(ridge, oid, x0, x1, sp, base, wmax, light_gain, gully_amp, n):
     for k in range(n):
         depth = 1.4 + k * sp
         yk = gsmooth(r0, 1.0 + 2.0 * k) + depth + 0.3 * np.sin(xs * 0.09 + k * 1.7)
-        t = base - light_gain * np.tanh(slope * 2.5)
+        t = base - sun_side * light_gain * np.tanh(slope * 2.5)
         gl = gnz(xs - np.sign(slope) * depth * 0.55)
         t = t + gully_amp * np.clip(gl, 0, 1) * smooth(0, 10, depth) - 0.5 * gully_amp * np.clip(-gl, 0, 1)
         t = t * (0.45 + 0.55 * smooth(0, 4.5, depth))          # rim of light along the crest
@@ -644,24 +654,10 @@ def draw_range(ridge, oid, x0, x1, sp, base, wmax, light_gain, gully_amp, n):
 
 
 def draw_mountains():
-    # the far range: pale and hazy, a shade darker where it stands against the sun
-    m = XS >= FAR_X0
-    xs, r0 = XS[m], far_y[m]
-    slope = np.gradient(gsmooth(r0, 6), xs)
-    gnz = N1(5, 0.2)
-    for k in range(22):
-        depth = 1.3 + k * 2.6
-        yk = gsmooth(r0, 2 + 3 * k) + depth + 0.3 * np.sin(xs * 0.07 + k)
-        t = 0.26 + 0.16 * np.exp(-((xs - SX) / 80) ** 2) - 0.08 * np.tanh(slope * 3)
-        t = t + 0.12 * np.clip(gnz(xs - np.sign(slope) * depth * 0.5), 0, 1)
-        t = t * smooth(HORIZON + 1, HORIZON - 14, yk) * (0.5 + 0.5 * smooth(0, 4, depth))
-        t = t * vignette(xs, yk)
-        P = np.stack([xs, yk], 1)
-        plate.stroke(P, 1.4 * t, inside(ID_FAR, P, 2))
-    P = np.stack([xs, r0], 1)
-    plate.stroke(P, 0.55 * vignette(xs, r0), unhidden(ID_FAR, P, 2))
-    draw_range(midl_y, ID_MIDL, -4, 540, 2.9, 0.50, 1.8, 0.14, 0.28, 30)
-    draw_range(midr_y, ID_MIDR, 612, W + 4, 2.9, 0.52, 1.8, 0.14, 0.28, 30)
+    draw_range(far_y, ID_FAR, FAR_X0, W + 4, 2.5, 0.34, 1.5, 0.12, 0.30, 34, -1)
+    draw_range(farl_y, ID_FARL, -4, 430, 2.5, 0.34, 1.5, 0.12, 0.30, 38, 1)
+    draw_range(midl_y, ID_MIDL, -4, 540, 2.4, 0.95, 2.1, 0.32, 0.45, 38, 1)
+    draw_range(midr_y, ID_MIDR, 612, W + 4, 2.4, 0.95, 2.1, 0.32, 0.45, 38, -1)
     # a hill town glimpsed on the right range
     for x, h in [(842, 6), (847, 4.5), (852, 8.5), (858, 4), (863, 5)]:
         y = float(np.interp(x, XS, midr_y))
@@ -713,6 +709,17 @@ def draw_sea():
                 plate.stroke(P2, w, inside(ID_SEA, P2, 2), layer="red", taper=3)
         y += 2.0 + 0.075 * (y - HORIZON)
         k += 1
+    # the headlands mirrored in the bay: dark broken dashes under each shore
+    for water, x0, x1, cliff in [(water_l, -4, 424, (372, 424)), (water_r, 644, W + 4, (644, 690))]:
+        xs = np.arange(x0, x1, 2.0)
+        for j, dy in enumerate(np.arange(1.6, 26, 1.7 + 0.0)):
+            yy = water(xs) + dy + 0.6 * np.sin(xs * 0.07 + j)
+            on_cliff = smooth(cliff[0] - 4, cliff[0] + 4, xs) * smooth(cliff[1] + 4, cliff[1] - 4, xs)
+            t = (0.35 + 0.55 * on_cliff) * smooth(26, 4, dy) * (1 - 0.6 * smooth(4, 1.6, dy))
+            wav = nsea(xs * 1.7 + j * 23.0)
+            t = t * smooth(-0.45, 0.0, wav) * land_fade(xs, yy)
+            P = np.stack([xs, yy], 1)
+            plate.stroke(P, 1.9 * np.clip(t, 0, 1), inside(ID_SEA, P, 2), taper=2)
     # small waves lapping the beach
     for (xa, xb, dy, wm) in [(230, 740, 0, 1.3), (280, 690, 5, 1.0), (360, 610, 10, 0.8)]:
         xs = np.arange(xa, xb, 2.5)
@@ -728,13 +735,10 @@ def draw_boat():
     hull = np.array([(x - 7, y + 0.8), (x - 3, y + 2.6), (x + 4, y + 2.6), (x + 7.5, y + 0.6)])
     plate.stroke(lerp_path(hull, 12, 0.8), 1.5, taper=1)
     plate.stroke(np.array([(x - 1, y + 1), (x - 1, y - 15)]), 0.6, taper=0.3)
-    # a lateen sail, hatched on its shadowed half
+    # a lateen sail, hatched with fine horizontals
     for i, f in enumerate(np.linspace(0.08, 0.92, 7)):
-        a = (x - 1, y - 15 + 14 * f)
-        b = (x - 1 + 8.5 * f, y - 1.5 * f - 13 * (1 - f) + 12 * f * 0.0)
-        P = np.array([a, (x - 1 + 8.5 * (1 - f) * 0.0 + 8.0 * (f ** 0.9), y - 0.8)])
-        plate.stroke(np.array([a, (a[0] + (8.5 - 8.5 * (1 - f)) , a[1] + (y - 1 - a[1]) * 0.0)]),
-                     0.5 + 0.5 * (i > 3), taper=0.6)
+        yy = y - 15 + 14 * f
+        plate.stroke(np.array([(x - 1, yy), (x - 1 + 9 * f, yy)]), 0.5 + 0.5 * (i > 3), taper=0.6)
     plate.stroke(np.array([(x - 1, y - 15), (x + 8, y - 1)]), 0.8, taper=0.5)
     # its reflection
     for j in range(3):
@@ -757,7 +761,8 @@ def draw_headland(xs, top, water, oid, cliff, seaward):
         f = k / 33.0
         yk = gsmooth(top, 1 + 2.5 * k) * (1 - f) + wb * f + 1.8 * (1 - f) + 0.5 * nz(xs * 1.5 + 17 * k)
         y_rel = f
-        t = 0.30 + 0.45 * smooth(0.05, 0.95, y_rel) + 0.22 * tex(xs, yk)
+        t = 0.26 + 0.36 * smooth(0.05, 0.9, y_rel) + 0.22 * tex(xs, yk)
+        t = t * (1 - 0.55 * smooth(0.86, 1.0, y_rel))          # a lit strand at the waterline
         t = t * (0.55 + 0.45 * smooth(0, 0.08, y_rel))        # lit lip of the crest
         b = brk(xs * 1.0, yk * 2.2 + k * 7)
         t = t * smooth(-0.75, -0.35, b + 0.5 * y_rel)          # broken into flicks in the light
@@ -1003,7 +1008,7 @@ LIGHT = np.array([0.75, -0.66])
 
 def draw_rock(rk):
     c = rk.c
-    fade = lambda X, Y: edge(X, Y, 44)
+    fade = lambda X, Y: np.minimum(edge(X, Y, 44), vignette(X, Y, 1.32))
     split = c[0] + rk.rx * 0.18
     span = max(rk.rx, rk.ry) * 1.4
     s = np.arange(-span, span, 1.8)
@@ -1064,13 +1069,19 @@ def draw_trunk(C, w0, w1, oid, dark=-1):
     seg = np.hypot(*np.diff(P, axis=0).T)
     s = np.concatenate([[0], np.cumsum(seg)])
     bnz = N2(5, 0.12)
-    # bark: rings of short curved cuts across the trunk, heavier on the shadow side
-    for sv in np.arange(0.8, s[-1], 1.7):
+    # bark: plates of short curved cuts across the trunk, crowding into the shadow side
+    for sv in np.arange(0.8, s[-1], 1.45):
         i = min(np.searchsorted(s, sv), len(P) - 1)
-        u = np.linspace(-1, 1, 9)
-        Q = P[i] + np.outer(u * hw[i] * 0.98, nor[i]) + np.outer(0.9 * (1 - u ** 2), tang[i])
-        t = 0.18 + 0.78 * smooth(-0.1, 0.95, u * dark) + 0.25 * bnz(Q[:, 0], Q[:, 1] * 3)
-        plate.stroke(Q, 1.5 * np.clip(t, 0, 1) * fade[i], unhidden(oid, Q, 0), taper=0.7, wmin=0.25)
+        u = np.linspace(-1, 1, 11)
+        Q = P[i] + np.outer(u * hw[i] * 0.98, nor[i]) + np.outer(1.1 * (1 - u ** 2), tang[i])
+        t = 0.10 + 0.95 * smooth(-0.35, 0.9, u * dark) + 0.3 * bnz(Q[:, 0] * 2, Q[:, 1] * 2)
+        brk = np.sin(sv * 0.9 + u * 3 + 2 * bnz(Q[:, 0], Q[:, 1])) > -0.75
+        plate.stroke(Q, 1.75 * np.clip(t, 0, 1) * fade[i], unhidden(oid, Q, 0) & brk, taper=0.7, wmin=0.25)
+    # long fissures following the grain on the shadowed half
+    for u in np.linspace(0.25, 0.85, 3):
+        Q = P + nor * (hw[:, None] * u * dark)
+        Q = Q + nor * 0.5 * np.sin(s[:, None] * 0.35 + u * 7)
+        plate.stroke(Q, 0.9 * fade, unhidden(oid, Q, 0), taper=3)
     for side in (1, -1):
         Q = P + nor * (hw[:, None] * side)
         ww = (0.6 + 0.9 * (side == dark)) * fade
@@ -1114,7 +1125,7 @@ def draw_clump(c):
     w = (0.2 + 1.9 * under) * edge(edge_pts[:, 0], edge_pts[:, 1], 34)
     plate.stroke(edge_pts, w, unhidden(c.id, edge_pts, 1), taper=2, wmin=0.3)
     for i in range(0, len(c.pts), 2):
-        if np.sin(a[i]) > -0.05 or rng.uniform() < 0.25:
+        if np.sin(a[i]) > -0.05 or rng.uniform() < (0.25 if c.kind == "pine" else 0.75):
             continue
         p = c.pts[i]
         nn = (p - [cx, cy]) / [rx, ry]
@@ -1155,14 +1166,6 @@ def draw_beach():
             continue
         plate.dot(x, y, rng.uniform(0.35, 0.7) * (0.6 + 0.4 * f))
         n += 1
-    for _ in range(30):
-        x, y = rng.uniform(250, 720), rng.uniform(362, 390)
-        f = float(vignette(x, y, 1.02))
-        if f < 0.3 or not inside(ID_SEA, np.array([[x, y]]), 4)[0] or y < shore(x) + 6:
-            continue
-        a = np.linspace(0.05 * np.pi, 1.05 * np.pi, 7)
-        r = rng.uniform(1.2, 2.6)
-        plate.stroke(np.stack([x + r * np.cos(a) * 1.5, y + r * np.sin(a)], 1), 1.0 * f, taper=0.7)
 
 
 # ================================================================ compose

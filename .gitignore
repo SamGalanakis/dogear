@@ -8,8 +8,5 @@ playwright-report/
 
 __pycache__/
 *.pyc
-.hirsel-dev/
-place/data/
-place/web/
 server/data/
 server/web/
