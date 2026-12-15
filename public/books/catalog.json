@@ -1,0 +1,44 @@
+[
+ {
+  "id": "meditations",
+  "title": "Meditations",
+  "author": "Marcus Aurelius",
+  "chapters": 12,
+  "words": 45428
+ },
+ {
+  "id": "alice",
+  "title": "Alice's Adventures in Wonderland",
+  "author": "Lewis Carroll",
+  "chapters": 12,
+  "words": 26299
+ },
+ {
+  "id": "pride",
+  "title": "Pride and Prejudice",
+  "author": "Jane Austen",
+  "chapters": 61,
+  "words": 121547
+ },
+ {
+  "id": "frankenstein",
+  "title": "Frankenstein",
+  "author": "Mary Shelley",
+  "chapters": 28,
+  "words": 74919
+ },
+ {
+  "id": "jekyll",
+  "title": "Strange Case of Dr Jekyll and Mr Hyde",
+  "author": "Robert Louis Stevenson",
+  "chapters": 10,
+  "words": 25531
+ },
+ {
+  "id": "moby",
+  "title": "Moby-Dick",
+  "author": "Herman Melville",
+  "chapters": 136,
+  "words": 205837
+ }
+]

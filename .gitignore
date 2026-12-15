@@ -1,0 +1,15 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.local/
+.hirsel/
+*.log
+
+__pycache__/
+*.pyc
+.hirsel-dev/
+place/data/
+place/web/
+server/data/
+server/web/
